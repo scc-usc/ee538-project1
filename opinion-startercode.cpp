@@ -11,7 +11,6 @@ void build_adj_matrix(); // convert edge_list to adjacency matrix
 
 int total_nodes = 0; // We keep track of the total number of nodes based on largest node id.
 
-
 /****************************************************************/
 
 /******** Create adjacency matrix and vector of opinions */
@@ -26,24 +25,77 @@ std::vector<std::vector<int>> edge_list;
 
 void build_adj_matrix()
 {
-    
+    // (1) allocate matrix adj of appropriate size
+    adj = vector<vector<int>>(total_nodes, vector<int>(total_nodes, 0));
+
+    // (2) run through edge list and populate adj
+    for (int i = 0; i < edge_list.size(); i++)
+    {
+        int source = edge_list[i][0];
+        int target = edge_list[i][1];
+        adj[source][target] = 1;
+    }
 }
 
 double calculate_fraction_of_ones()
 {
-   
+    int count_ones = 0;
+
+    for (int i = 0; i < opinions.size(); i++)
+    {
+        if (opinions[i] == 1)
+        {
+            count_ones++;
+        }
+    }
+
+    return (double)count_ones / total_nodes;
 }
 
 // For a given node, count majority opinion among its neighbours. Tie -> 0.
 int get_majority_friend_opinions(int node)
 {
+    int count_0 = 0;
+    int count_1 = 0;
 
+    // Count all nodes that influence this node
+    for (int i = 0; i < total_nodes; i++)
+    {
+        if (adj[i][node] == 1)
+        {
+            if (opinions[i] == 0)
+                count_0++;
+            else
+                count_1++;
+        }
+    }
+
+    // Tie -> 0
+    if (count_1 > count_0)
+        return 1;
+    else
+        return 0;
 }
 
 // Calculate new opinions for all voters and return if anyone's opinion changed
 bool update_opinions()
 {
+    vector<int> new_opinions = opinions;
+    bool changed = false;
 
+    for (int i = 0; i < total_nodes; i++)
+    {
+        int majority_opinion = get_majority_friend_opinions(i);
+        new_opinions[i] = majority_opinion;
+
+        if (new_opinions[i] != opinions[i])
+        {
+            changed = true;
+        }
+    }
+
+    opinions = new_opinions;
+    return changed;
 }
 
 int main() {
@@ -68,14 +120,19 @@ int main() {
          << calculate_fraction_of_ones() << endl;
     
     /// (6)  //////////////////////////////////////////////
-    
+    while (opinions_changed && iteration < max_iterations)
+    {
+        opinions_changed = update_opinions();
+        iteration++;
 
+        cout << "Iteration " << iteration << ": fraction of 1's = "
+             << calculate_fraction_of_ones() << endl;
+    }
     ////////////////////////////////////////////////////////
+    
     // Print final result
     double final_fraction = calculate_fraction_of_ones();
-    cout << "Iteration " << iteration << ": fraction of 1's = " 
-         << final_fraction << endl;
-    
+   
     if(final_fraction == 1.0)
         cout << "Consensus reached: all 1's" << endl;
     else if(final_fraction == 0.0)
