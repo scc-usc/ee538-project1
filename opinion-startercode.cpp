@@ -20,7 +20,7 @@ int total_nodes = 0; // We keep track of the total number of nodes based on larg
 std::vector<int> opinions;
 
 // global adjacency matrix initialized later
-std::vector<std::vector<int>> adj;
+std::vector<std::vector<int>> adj_list;
 
 // edge list: each row contains {source, target}
 std::vector<std::vector<int>> edge_list;
@@ -39,20 +39,17 @@ void build_adj_matrix()
 
     int size = maxIdx + 1;
 
-    // Initialize a size x size matrix with zeros
-    adj.assign(size, std::vector<int>(size, 0));
-
-
-    // (2) run through edge list and populate adj
-
-    // Fill the matrix 
+    // Resize adjacency list
+    adj_list.resize(size);
+    
+    // Build adjacency list from directed edges
+    // Key change: Only store outgoing edges (source -> target)
     for (const auto& p : edge_list) {
-        adj[p[0]][p[1]] = 1;
-    }
-
-    // Set diagonal to 1 
-    for (int i = 0; i < size; ++i) {
-        adj[i][i] = 1;
+        int source = p[0];  // Influencer
+        int target = p[1];  // Influenced by source
+        
+        // Target's opinion is influenced by source
+        adj_list[target].push_back(source);
     }
     
 }
@@ -84,34 +81,25 @@ double calculate_fraction_of_ones()
 // For a given node, count majority opinion among its neighbours. Tie -> 0.
 int get_majority_friend_opinions(int node)
 {
-    // Count the number of neighbours with opinion 0 and opinion 1
-    // Return the majority (0 or 1). If tie, return 0.
+    // Key change: Using adjacency list instead of matrix
+    if (node >= adj_list.size() || adj_list[node].empty()) {
+        return opinions[node]; // No neighbors, keep own opinion
+    }
     
+    const auto& neighbors = adj_list[node];
     int count_ones = 0;
-    int total_neighbors = 0;
     
-    // Iterate through all possible nodes to find neighbors
-    for (int i = 0; i < adj.size(); ++i) {
-        if (adj[node][i] == 1) {  // i is influenced by node (outgoing edge from node)
-            total_neighbors++;
-            if (opinions[i] == 1) {
-                count_ones++;
-            }
+    // Only iterate over actual neighbors, not all nodes
+    for (int neighbor : neighbors) {
+        if (neighbor < opinions.size() && opinions[neighbor] == 1) {
+            count_ones++;
         }
     }
     
-    // If node has no neighbors, return its own opinion? Or 0?
-    // According to the logic in update_opinions(), we should handle this case
-    if (total_neighbors == 0) {
-        return opinions[node];  // No friends to influence them, keep own opinion
-    }
+    int total_neighbors = neighbors.size();
     
-    // Determine majority
-    if (count_ones > total_neighbors / 2.0) {
-        return 1;
-    } else {
-        return 0;
-    }
+    // Tie goes to 0
+    return (count_ones > total_neighbors / 2.0) ? 1 : 0;
 }
 
 // Calculate new opinions for all voters and return if anyone's opinion changed
@@ -135,7 +123,10 @@ bool update_opinions()
     }
         
     // Apply all changes at once
-    opinions = new_opinions;
+    if (changed) {
+        opinions = std::move(new_opinions);
+    }
+    
     return changed;
 
 }
