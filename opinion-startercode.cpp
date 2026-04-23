@@ -48,7 +48,6 @@ void build_adj_matrix()
     // Fill the matrix 
     for (const auto& p : edge_list) {
         adj[p[0]][p[1]] = 1;
-        adj[p[1]][p[0]] = 1; // Symmetric property
     }
 
     // Set diagonal to 1 
@@ -85,31 +84,34 @@ double calculate_fraction_of_ones()
 // For a given node, count majority opinion among its neighbours. Tie -> 0.
 int get_majority_friend_opinions(int node)
 {
-
-    // (4) Count the number of neighbours with opinion 0 and opinion 1. Return the majority (0 or 1). 
-    //If tie, return 0.
-
-    // empty case
-    if (opinions.empty()) {
-        return 0;
-    }
-
+    // Count the number of neighbours with opinion 0 and opinion 1
+    // Return the majority (0 or 1). If tie, return 0.
+    
     int count_ones = 0;
-
-    // Count 1s
-    for (int op : opinions) {
-        if (op == 1) {
-            count_ones++;
+    int total_neighbors = 0;
+    
+    // Iterate through all possible nodes to find neighbors
+    for (int i = 0; i < adj.size(); ++i) {
+        if (adj[node][i] == 1) {  // i is influenced by node (outgoing edge from node)
+            total_neighbors++;
+            if (opinions[i] == 1) {
+                count_ones++;
+            }
         }
     }
-
-    // Compare count of 1s to the threshold (half the size)
-    if (count_ones > (opinions.size() / 2.0)) {
+    
+    // If node has no neighbors, return its own opinion? Or 0?
+    // According to the logic in update_opinions(), we should handle this case
+    if (total_neighbors == 0) {
+        return opinions[node];  // No friends to influence them, keep own opinion
+    }
+    
+    // Determine majority
+    if (count_ones > total_neighbors / 2.0) {
         return 1;
     } else {
         return 0;
     }
-
 }
 
 // Calculate new opinions for all voters and return if anyone's opinion changed
@@ -124,37 +126,14 @@ bool update_opinions()
     bool changed = false;
 
     for (int i = 0; i < n; ++i) {
-        int count_ones = 0;
-        int total_neighbors = 0;
+        int majority = get_majority_friend_opinions(i);
 
-        // Check all potential neighbors j for node i
-        for (int j = 0; j < n; ++j) {
-            if (adj[i][j] == 1) {
-                total_neighbors++;
-                if (opinions[j] == 1) {
-                    count_ones++;
-                }
-            }
-        }
-
-        // Determine majority among neighbors
-        // Only update if the node actually has neighbors
-        if (total_neighbors > 0) {
-            int majority;
-            // 1 if > 50%, else 0
-            if (count_ones > (total_neighbors / 2.0)) {
-                majority = 1;
-            } else {
-                majority = 0;
-            }
-
-            if (new_opinions[i] != majority) {
-                new_opinions[i] = majority;
-                changed = true;
-            }
+        if (new_opinions[i] != majority) {
+            new_opinions[i] = majority;
+            changed = true;
         }
     }
-
+        
     // Apply all changes at once
     opinions = new_opinions;
     return changed;
